@@ -45,6 +45,7 @@ export class Input {
     this.keys = new Set();
     this._justPressed = new Set();
     this._justReleased = new Set();
+    this._completedPointerPresses = new Set();
     this.wheel = 0;
     this.enabled = true;
 
@@ -74,6 +75,7 @@ export class Input {
 
   _bind() {
     const d = this.dom;
+    const heldPointers = new Map();
     const set = (e) => {
       const r = d.getBoundingClientRect();
       this.mouse.x = e.clientX - r.left;
@@ -84,15 +86,29 @@ export class Input {
     d.addEventListener('pointermove', set);
     d.addEventListener('pointerdown', (e) => {
       set(e);
+      heldPointers.set(e.pointerId, e.button);
+      if (!this.buttons.has(e.button)) this._justPressed.add(`mouse${e.button}`);
       this.buttons.add(e.button);
-      this._justPressed.add(`mouse${e.button}`);
       this.userActed = true;
       d.setPointerCapture?.(e.pointerId);
     });
-    d.addEventListener('pointerup', (e) => {
-      this.buttons.delete(e.button);
-      this._justReleased.add(`mouse${e.button}`);
-    });
+    const releasePointer = (e) => {
+      // A cancellation/capture loss reports button -1. Release the button
+      // this pointer pressed, and leave it held if another pointer owns it.
+      const button = heldPointers.get(e.pointerId);
+      if (button === undefined) return;
+      heldPointers.delete(e.pointerId);
+      const bind = `mouse${button}`;
+      // A valid tap earlier in this frame must survive another pointer's cancel.
+      if (e.type === 'pointerup' && this._justPressed.has(bind)) this._completedPointerPresses.add(bind);
+      if ([...heldPointers.values()].includes(button)) return;
+      this.buttons.delete(button);
+      if (e.type !== 'pointerup' && !this._completedPointerPresses.has(bind)) this._justPressed.delete(bind);
+      this._justReleased.add(bind);
+    };
+    d.addEventListener('pointerup', releasePointer);
+    d.addEventListener('pointercancel', releasePointer);
+    d.addEventListener('lostpointercapture', releasePointer);
     d.addEventListener('contextmenu', (e) => e.preventDefault());
     d.addEventListener('wheel', (e) => {
       this.wheel += Math.sign(e.deltaY);
@@ -110,7 +126,15 @@ export class Input {
       this.keys.delete(e.code);
       this._justReleased.add(e.code);
     });
-    addEventListener('blur', () => { this.keys.clear(); this.buttons.clear(); });
+    addEventListener('blur', () => {
+      for (const button of heldPointers.values()) {
+        const bind = `mouse${button}`;
+        if (!this._completedPointerPresses.has(bind)) this._justPressed.delete(bind);
+      }
+      heldPointers.clear();
+      this.keys.clear();
+      this.buttons.clear();
+    });
   }
 
   /**
@@ -187,6 +211,7 @@ export class Input {
   endFrame() {
     this._justPressed.clear();
     this._justReleased.clear();
+    this._completedPointerPresses.clear();
     this.wheel = 0;
     this.mouse.moved = false;
   }
