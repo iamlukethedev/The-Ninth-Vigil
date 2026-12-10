@@ -83,11 +83,10 @@ rubric it will be judged against, `KNOWN_ISSUES.md` with pixel coordinates and m
 before-and-after numbers, and tooling that makes claims checkable rather than asserted. Point your
 agent at `CONTRIBUTING.md` first — it is written to be read by one.
 
-Good first targets are in [Honest assessment](#honest-assessment) and `KNOWN_ISSUES.md`: the
-overworld has no highlights, additive sprites clip to white discs, enemy materials read as
-near-white at gameplay distance, and there is an open bug where black triangular flashes appear
-only while the player walks — invisible to every static capture, which makes it a genuinely
-interesting agent problem.
+Start with the open entries in [KNOWN_ISSUES.md](KNOWN_ISSUES.md). The rendering backlog
+includes [clipped additive sprites](KNOWN_ISSUES.md#2-blown-additive-discs--boss-night-live-dungeon),
+[enemy materials with little surface detail](KNOWN_ISSUES.md#4-enemy-materials-read-as-near-white--combat-dungeon),
+and [untextured rubble](KNOWN_ISSUES.md#5-untextured-blue-grey-rubble--closeup-combat-dungeon).
 
 Two ground rules, and they apply to humans and agents identically. **Prove visual changes in
 pixels**, with before-and-after crops of the same region and the measured numbers. And **say in
@@ -387,9 +386,9 @@ per-scenario blind A/B against a comparable Diablo 4 capture preferred Diablo 4,
 
 The remaining gap splits into two kinds, and only one is fixable by iteration:
 
-*Fixable engineering* — clipped additive sprites, missing contact occlusion in bright areas, an
-overworld with no highlights, enemy materials that read as near-white at gameplay distance, flat
-rubble. Real bugs, all tracked in `KNOWN_ISSUES.md`, which is the authoritative open list.
+*Fixable engineering* — clipped additive sprites, enemy materials with little surface detail,
+flat rubble, and long continuous mortar joints. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) for
+measurements and the current status of each defect.
 
 *Art production* — in the reviewer's own words, "D4 never lets you see a repeat or a straight
 continuous joint; its floors break, sag, lift, and pool water in depressions." That is hundreds of
@@ -407,16 +406,14 @@ draws the full UI over the town, is over budget at roughly 21 ms average. Draw c
 counts are also over their targets — around 1,000 to 1,400 calls against a 900 budget — mostly in
 shadow passes.
 
-Two known bugs are open and worth flagging for anyone building on this:
+The [walking flashes](KNOWN_ISSUES.md#1e-pooled-practicals-casting-shadows--fixed) were fixed by
+disabling shadows from pooled point lights. The [overworld highlight issue](KNOWN_ISSUES.md#closed-no-longer-reproduces)
+was fixed by adjusting the moor grade.
 
-- **Black and white triangular flashes while the player walks.** Transient hard-edged polygons that
-  appear only during locomotion, so every static capture misses them. The current leading
-  hypothesis is `LightPool` slot reuse in `src/render/Lighting.js` rendering one frame with a stale
-  shadow camera. Reproducing it needs Playwright driving the hero and diffing consecutive frames.
-- **A damage-governor workaround in `Director._handOverToPlayer()`** that reaches into
-  `CombatSystem` internals. The durable fix is one line in `CombatSystem._readInput()`: latch the
-  governor release on `input.userActed` rather than on a keypress, which also closes a hole where
-  keyboard-only play never released it at all.
+**A damage-governor workaround in `Director._handOverToPlayer()`** still reaches into
+`CombatSystem` internals. The durable fix is one line in `CombatSystem._readInput()`: latch the
+governor release on `input.userActed` rather than on a keypress, which also closes a hole where
+keyboard-only play never released it at all.
 
 ## Repository layout
 
